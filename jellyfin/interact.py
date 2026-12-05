@@ -5,7 +5,7 @@ import i18n
 import yaml
 
 from config import logger
-from jellyfin.api import ServerApi
+from jellyfin.api import ServerApi, JellyfinApiError
 from jellyfin.stats import PlaytimeReporting, JellyStats, StatsUnavailableError
 from misc import clip
 
@@ -87,11 +87,15 @@ class ServerInteraction:
     def media_folders_locker(self, user_id):
         logger.debug('media folders lock/unlock')
         try:
-            time = self.get_today_watched_min(user_id)
+            self._media_folders_locker(user_id)
         except StatsUnavailableError as e:
             # fail closed: without a reliable watch time, keep the current lock state
             logger.error(f'watch time unknown, lock state unchanged: {e}')
-            return
+        except JellyfinApiError as e:
+            logger.error(f'Jellyfin API error, lock state unchanged: {e}')
+
+    def _media_folders_locker(self, user_id):
+        time = self.get_today_watched_min(user_id)
         time_left = self.user_data[user_id]['altered_limit'] - time
         folders = self.api.get_enabled_folders(user_id)
         if not self.are_only_unlimited_folders(folders):
@@ -136,15 +140,18 @@ class ServerInteraction:
     def enable_accounts(self):
         if self.config.account_enable_on_day_reset:
             for user_id in self.select_users:
-                self.disable_user(user_id, False)
+                try:
+                    self.disable_user(user_id, False)
+                except JellyfinApiError as e:
+                    logger.error(f'could not enable account {user_id}: {e}')
 
     def refresh_view(self, view, user_id):
         logger.debug('refresh_view started for {}'.format(self.select_users[user_id]))
-        is_disabled = self.api.is_user_disabled(user_id)
         try:
+            is_disabled = self.api.is_user_disabled(user_id)
             time_watched = self.get_today_watched_min(user_id)
-        except StatsUnavailableError as e:
-            logger.error(f'watch time unknown, view not refreshed: {e}')
+        except (StatsUnavailableError, JellyfinApiError) as e:
+            logger.error(f'view not refreshed: {e}')
             return
         altered_limit = self.get_altered_limit(user_id)
         default_limit = self.config.get_limit(user_id)
@@ -161,5 +168,5 @@ class ServerInteraction:
         view['default_limit_msg'] = i18n.t('default', t=default_limit)
         view['altered_limit_msg'] = i18n.t('today', t=altered_limit)
         view['active_msg'] = i18n.t('disabled') if is_disabled else i18n.t('enabled')
-        view['progress'] = time_watched / altered_limit
+        view['progress'] = (time_watched / altered_limit) if altered_limit else 1.0
         view['folders'] = "Folders:\n" + " \n".join(folders)
