@@ -2,7 +2,7 @@
 FROM python:3.10-slim AS builder
 
 RUN apt-get update && \
-    DEBIAN_FRONTEND=noninteractive TZ=Europe/Warsaw \
+    DEBIAN_FRONTEND=noninteractive \
     apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/* \
@@ -44,7 +44,8 @@ VOLUME /app/config
 EXPOSE 8080
 
 ENV PYTHONUNBUFFERED=True
-ENV TZ=Europe/Warsaw
+# Time zone used for the daily reset of watch time; set it with: docker run -e TZ=Area/City ...
+ENV TZ=UTC
 
 RUN chmod +x /resources/docker-entrypoint.sh
 ENTRYPOINT ["/resources/docker-entrypoint.sh"]
