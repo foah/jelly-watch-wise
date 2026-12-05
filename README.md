@@ -59,7 +59,7 @@ The easiest way to get started is by using Docker:
 1. Pull the image
 
 ```bash
-docker pull macjoker/jelly-watch-wise
+docker pull ghcr.io/foah/jelly-watch-wise
 ```
 2. Prepare configuration.
 
@@ -68,13 +68,13 @@ docker pull macjoker/jelly-watch-wise
    * `host` - your Jellyfin server address
    * `token` - your Jellyfin API key.
 
-   See [sample config file](https://github.com/Joker-KP/jelly-watch-wise/blob/main/config/config-sample.yaml) in the repository for reference.
+   See [sample config file](config/config-sample.yaml) in the repository for reference.
 
 
 3. Run the container
 
 ```bash
-docker run -d -v ./config:/app/config -e TZ=Europe/Warsaw -t macjoker/jelly-watch-wise
+docker run -d -v ./config:/app/config -e TZ=Europe/Warsaw -t ghcr.io/foah/jelly-watch-wise
 ```
 The app will also store logs and backups of media folder UUIDs in the specified config folder.
 
