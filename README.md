@@ -74,9 +74,15 @@ docker pull macjoker/jelly-watch-wise
 3. Run the container
 
 ```bash
-docker run -d -v ./config:/app/config -t macjoker/jelly-watch-wise
+docker run -d -v ./config:/app/config -e TZ=Europe/Warsaw -t macjoker/jelly-watch-wise
 ```
 The app will also store logs and backups of media folder UUIDs in the specified config folder.
+
+Set `TZ` to your own time zone ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)):
+the daily watch time is reset at midnight in this time zone, and workday/weekend limits follow it.
+Without `TZ`, the container uses UTC.
+Use the same time zone as your Jellyfin server: the day boundaries are compared with the playback
+dates it records.
 
 ## How does the lock work?
 To apply time limits, ensure Enable All Folders is not selected for any user you wish to have limits applied.
