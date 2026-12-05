@@ -11,29 +11,49 @@ from misc import clip
 
 
 class FoldersBackup:
-    def __init__(self):
-        self.folder_backup_name = 'config/user-folders.bck'
+    def __init__(self, folder_backup_name='config/user-folders.bck'):
+        self.folder_backup_name = folder_backup_name
+
+    def _load(self):
+        if not os.path.isfile(self.folder_backup_name):
+            return {}
+        try:
+            with open(self.folder_backup_name, 'r') as file:
+                backup = yaml.safe_load(file)
+        except (OSError, yaml.YAMLError) as e:
+            backup = e
+        if isinstance(backup, dict):
+            return backup
+        # an empty or unreadable backup must not stop the service: set it aside and start a new one
+        corrupt_name = f'{self.folder_backup_name}.corrupt-{datetime.now():%Y%m%d-%H%M%S}'
+        logger.error(f'folders backup {self.folder_backup_name} is empty or unreadable ({backup!r}), '
+                     f'moved to {corrupt_name}; folders of locked users may have to be restored by hand')
+        os.replace(self.folder_backup_name, corrupt_name)
+        return {}
+
+    def _save(self, backup):
+        # write a temporary file, then rename it: a crash or a container stop while writing
+        # can no longer leave a truncated backup behind
+        tmp_name = f'{self.folder_backup_name}.tmp'
+        with open(tmp_name, 'w') as file:
+            yaml.dump(backup, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(tmp_name, self.folder_backup_name)
 
     def keep_user_folders(self, user_id, folders):
         count = len(folders)
         logger.debug(f'keep folders of user {user_id}, total {count}')
         if count > 0:
-            folders_collection = {}
-            if os.path.isfile(self.folder_backup_name):
-                with open(self.folder_backup_name, 'r') as file:
-                    folders_collection = yaml.safe_load(file)
+            folders_collection = self._load()
+            if folders_collection.get(user_id) == folders:
+                return  # unchanged: no need to rewrite the file at every poll
             folders_collection[user_id] = folders
-            with open(self.folder_backup_name, 'w') as file:
-                yaml.dump(folders_collection, file)
+            self._save(folders_collection)
 
     def restore_user_folders(self, user_id):
         logger.debug(f'restore user folders {user_id}')
-        if os.path.isfile(self.folder_backup_name):
-            with open(self.folder_backup_name, 'r') as file:
-                backup = yaml.safe_load(file)
-                if user_id in backup:
-                    return backup[user_id]
-        return []
+        return self._load().get(user_id, [])
 
 
 class ServerInteraction:
